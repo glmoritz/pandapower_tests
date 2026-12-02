@@ -2,6 +2,7 @@ import pandas as pd
 import pvlib
 import numpy as np
 from datetime import datetime, timedelta
+import hashlib
 import math
 import os
 from numbers import Number
@@ -101,8 +102,8 @@ class HouseholdProducerModel(mosaik_api.Simulator):
         self.time_res = pd.Timedelta(time_resolution, unit='seconds')
         self.start_date = pd.to_datetime(sim_start, format=date_format)
         env_flag = os.getenv('HOUSEHOLD_BALANCE_BREAKPOINT', '')
-        #self.enable_balance_breakpoint = bool(enable_balance_breakpoint) or env_flag.lower() in ('1', 'true', 'yes', 'on')
-        self.enable_balance_breakpoint = True
+        # Opt-in only: a breakpoint() inside a batch job (e.g. SLURM) hangs it silently.
+        self.enable_balance_breakpoint = bool(enable_balance_breakpoint) or env_flag.lower() in ('1', 'true', 'yes', 'on')
         self.balance_tolerance_mw = float(balance_tolerance_mw)
         
 
@@ -200,7 +201,10 @@ class HouseholdProducerModel(mosaik_api.Simulator):
                 'BreakerLimit_MW': params.get('BreakerLimit_MW', [float('inf')])[i],
                 'InverterType': params.get('InverterType', ['3ph'])[i],
                 'InstallationType': params.get('InstallationType', ['3ph'])[i],
-                'rng': np.random.default_rng(abs(hash(f'{self.eid_prefix}_{params.get("Index")[i]}')) % (2**32)),
+                # sha256, not hash(): Python salts str hashes per process, so hash()
+                # gave a different load-imbalance sequence on every run.
+                'rng': np.random.default_rng(int.from_bytes(hashlib.sha256(
+                    f'{self.eid_prefix}_{params.get("Index")[i]}'.encode()).digest()[:4], 'little')),
                 # Per-hour load imbalance state (initialised to equal weights; refreshed every 3600 s)
                 'load_imbalance_weights': None,  # will be set at first step
                 'last_imbalance_update_time': -3600,  # force resample at t=0

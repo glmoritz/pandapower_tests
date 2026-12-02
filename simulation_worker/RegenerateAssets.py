@@ -47,7 +47,7 @@ def get_db_connection():
     return {
         "dbname": os.getenv("POSTGRES_DB_NAME", "duilio"),
         "user": os.getenv("POSTGRES_DB_USER", "root"),
-        "password": os.getenv("POSTGRES_DB_PASSWORD", "skamasfrevrest"),
+        "password": os.environ["POSTGRES_DB_PASSWORD"],  # set in .env; never hardcode
         "host": os.getenv("POSTGRES_DB_HOST", "103.0.2.7"),
         "port": int(os.getenv("POSTGRES_DB_PORT", "5433"))
     }
