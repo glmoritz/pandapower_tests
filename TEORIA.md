@@ -26,9 +26,9 @@ aqui quando um conceito aparecer nos notebooks.
 * Ao meio-dia quase todas produzem mais do que consomem e **exportam** para a
   rede. Essa corrente "voltando" faz a tensão **subir**, e sobe mais no fim da
   rua, onde fica a sua casa.
-* Se a tensão na casa passa de 1,05 pu, a Copel (neste projeto) **corta a
-  exportação** daquela casa por 1 hora. A energia que iria para a rede é
-  perdida.
+* Se a tensão em **qualquer** casa passa de 1,05 pu, a Copel (neste projeto)
+  **corta a exportação de todas as casas do transformador** por 1 hora. A
+  energia que iria para a rede é perdida.
 * A bateria pode guardar o sol do meio-dia (o que reduz a exportação e,
   portanto, a tensão) e devolver à noite, quando a energia é mais cara.
 
@@ -250,22 +250,44 @@ meio-dia.
 Esta regra é **inventada para o projeto**, inspirada na proteção dos
 inversores:
 
-* A cada 15 minutos, a Copel olha a tensão de cada casa.
-* Se alguma fase passou de **1,05 pu**, a exportação daquela casa fica
-  **bloqueada por 1 hora**.
+* A cada 15 minutos, a Copel olha a tensão de todas as casas do
+  transformador.
+* Se alguma fase de **qualquer casa** passou de **1,05 pu**, a exportação de
+  **todas as casas da rua** fica **bloqueada por 1 hora**.
 * Durante o bloqueio, o painel ainda alimenta a casa e a bateria, mas o
   excedente é perdido (*curtailment*).
 
 Você paga duas vezes: perde a venda da energia, e se a bateria já estava
 cheia, perde a energia também.
 
+**Por que a rua inteira?** A sobretensão é causada pelo conjunto das casas,
+mas aparece quase sempre no fim da rua. Se só a casa que passou do limite
+fosse cortada, as casas do começo da rua nunca seriam punidas e não teriam
+motivo nenhum para ajudar. Com o corte coletivo, todo mundo sob o mesmo
+transformador tem interesse em evitar a sobretensão. (A regra antiga,
+casa a casa, continua disponível para comparação: `utility={"scope": "house"}`
+no notebook 01.)
+
+**O sinal da rua.** Para que as casas possam se coordenar, a Copel divulga a
+cada 15 minutos três números, que entram na observação do agente:
+
+| Sinal | Significado |
+|---|---|
+| `street_v_max_prev` | a maior tensão da rua no passo anterior |
+| `street_frac_curtailed` | a fração das casas cortadas agora |
+| `street_mean_soc` | quanto as baterias da rua estão cheias, em média |
+
+Com isso uma casa pode, por exemplo, aprender que "se a tensão da rua está
+perto do limite e a minha bateria está mais vazia que a média, eu guardo".
+
 ---
 
 ## 7. O conflito: por que cooperar compensa
 
-* A tensão na sua casa depende do que **todas** as casas exportam, não só da
-  sua. Na etapa 1, os vizinhos seguem a política duilio e exportam tudo ao
-  meio-dia; a sua bateria sozinha alivia um pouco, mas não resolve.
+* A tensão depende do que **todas** as casas exportam, e o corte da Copel
+  atinge todas ao mesmo tempo. Na etapa 1, os vizinhos seguem a política
+  duilio e exportam tudo ao meio-dia; a sua bateria sozinha alivia um pouco,
+  mas não resolve.
 * Na etapa 2 todas as casas usam a mesma política aprendida. Se todas
   guardam um pouco do sol do meio-dia, ninguém é cortado e todos ganham.
 * Mas cada casa, individualmente, tem a tentação de **pegar carona**: deixar
@@ -273,7 +295,16 @@ cheia, perde a energia também.
   tensão sobe e todas são cortadas. É um dilema social clássico, como a
   "tragédia dos comuns".
 
-O seu desenho de recompensa decide de que lado o agente fica.
+Duas ferramentas ajudam a cooperação: o **sinal da rua** (seção 6.3), que
+permite às casas se coordenarem, e a **recompensa**. Uma recompensa que
+mistura o resultado da própria casa com o da rua,
+
+$$r_i = (1 - \alpha)\, r_{\text{casa } i} + \alpha\, \overline{r}_{\text{rua}},$$
+
+vai de totalmente egoísta ($\alpha = 0$) a totalmente coletiva
+($\alpha = 1$). Com $\alpha$ alto o agente leva em conta o efeito que causa
+nos vizinhos, mas o sinal da própria ação fica diluído na média de 12 casas
+e o aprendizado fica mais lento. Achar o meio-termo é parte do trabalho.
 
 ---
 
@@ -294,7 +325,7 @@ observação. Um **episódio** é um dia (96 passos).
 | Termo | No projeto |
 |---|---|
 | Estado | tudo sobre a rua naquele instante (inclusive o que você não vê) |
-| Observação | o que a casa sabe: tensões do passo anterior, SOC, PV, consumo, hora, preço... |
+| Observação | o que a casa sabe: tensões do passo anterior, SOC, PV, consumo, hora, preço, sinal da rua... |
 | Ação | um número de −1 (descarregar ao máximo) a +1 (carregar ao máximo) |
 | Recompensa | o que você definir em `student/reward.py` |
 | Política $\pi$ | a função observação → ação (a sua rede neural) |
@@ -332,8 +363,8 @@ PPO (notebook 03) aprende a política diretamente.
 
 * **Explorar × aproveitar.** Sem testar ações novas, o agente nunca
   descobre que vender na ponta compensa. Daí o ε-greedy do DQN.
-* **Observação parcial.** A casa não vê a rua inteira, e a tensão que ela
-  vê é a do passo anterior: precisa antecipar.
+* **Observação parcial.** A casa não vê a rua inteira, só o resumo que a
+  Copel divulga, e tudo o que ela vê é do passo anterior: precisa antecipar.
 * **O agente otimiza o que você mede, não o que você quer.** Se a
   recompensa só conta dinheiro, esvaziar a bateria no fim do dia parece
   lucro (notebook 02). Toda recompensa precisa ser testada.

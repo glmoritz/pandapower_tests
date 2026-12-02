@@ -2,9 +2,9 @@
 
 Você vai treinar o controlador da bateria de uma casa com painel solar
 (um *prossumidor*) numa rua residencial simulada. Ao meio-dia todas as casas
-exportam energia, a tensão da rua sobe, e a Copel corta a exportação de quem
-passa de 1,05 pu. Seu agente precisa aprender a usar a bateria para ganhar
-dinheiro sem ser cortado.
+exportam energia, a tensão da rua sobe, e quando qualquer casa passa de
+1,05 pu a Copel corta a exportação da rua inteira. Seu agente precisa
+aprender a usar a bateria para ganhar dinheiro sem provocar o corte.
 
 * **Etapa 1:** só a sua casa (a última da rua) aprende; os vizinhos seguem uma
   regra fixa (a "política duilio").
@@ -92,7 +92,7 @@ Os notebooks 03–05 usam o mesmo comando que você roda no cluster. No terminal
 ```
 python -m students_rl.train --stage 1 --steps 60000 --envs 4 --name teste
 python -m students_rl.train --stage 1 --algo student --steps 40000 --envs 4 --name meu_dqn
-python -m students_rl.train --stage 2 --steps 40000 --name etapa2
+python -m students_rl.train --stage 2 --envs 2 --steps 40000 --name etapa2
 ```
 
 | Opção | Significado |

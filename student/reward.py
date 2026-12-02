@@ -10,6 +10,8 @@ power flow.  ``info`` is a dict; the most useful keys are:
     info["v_limits_pu"]     PRODIST limits: adequate up to 1.05, precarious up to 1.06
   Copel (the utility)
     info["curtailed_by_copel"]   True if Copel blocked your export this step
+                                 (Copel blocks the whole street for 1 h when any
+                                 house goes above 1.05 pu)
     info["curtailed_kwh"]        PV energy you lost because of that
     info["lost_revenue_brl"]     money you lost because of that
   Your house
