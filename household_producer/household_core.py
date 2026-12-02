@@ -7,9 +7,40 @@ house, moved here so the mosaik model and the Gymnasium environment
 with ``battery_setpoint_mw=None`` (the rule-based "duilio policy"); the RL
 environment passes the agent's battery setpoint for the student's house.
 """
+import hashlib
 import math
 
 import numpy as np
+
+
+def make_entity(eid, SolarPeakPower_MW, StorageCapacity_MWh, InitialSOC_percent,
+                MaxChargePower_MW, MaxDischargePower_MW, BreakerLimit_MW=float('inf'),
+                InverterType='3ph', InstallationType='3ph'):
+    """Initial state of one house (``eid`` is e.g. 'HouseholdProducer_bus13')."""
+    return {
+        'SOC[MWh]': (InitialSOC_percent / 100.0) * StorageCapacity_MWh,
+        'SolarPeakPower_MW': SolarPeakPower_MW,
+        'StorageCapacity_MWh': StorageCapacity_MWh,
+        'MaxChargePower_MW': MaxChargePower_MW,
+        'MaxDischargePower_MW': MaxDischargePower_MW,
+        'BreakerLimit_MW': BreakerLimit_MW,
+        'InverterType': InverterType,
+        'InstallationType': InstallationType,
+        # sha256, not hash(): Python salts str hashes per process, so hash()
+        # gave a different load-imbalance sequence on every run.
+        'rng': np.random.default_rng(int.from_bytes(
+            hashlib.sha256(eid.encode()).digest()[:4], 'little')),
+        # Per-hour load imbalance state (refreshed every 3600 s)
+        'load_imbalance_weights': None,
+        'last_imbalance_update_time': -3600,  # force resample at t=0
+        'last_pv_generation_power_mw': 0.0,
+        'last_load_power_mw': 0.0,
+        'last_charge_power_mw': 0.0,
+        'last_curtailment_power_mw': 0.0,
+        'charge_efficiency': 0.95,     # tesla powerwall 3
+        'discharge_efficiency': 0.90,  # tesla powerwall 3
+        'time': 0,
+    }
 
 
 def household_step(entity, time, inputs, last_results, time_step,
@@ -243,8 +274,14 @@ def household_step(entity, time, inputs, last_results, time_step,
         pv_curtail_mw = 0.0
         export_to_grid_mw = pv_mw - load_mw - charge_power_mw
         if export_to_grid_mw > export_cap_mw:
-            pv_curtail_mw = export_to_grid_mw - export_cap_mw
-            export_to_grid_mw = export_cap_mw
+            # Export limit active: first stop discharging, then curtail PV.
+            excess = export_to_grid_mw - export_cap_mw
+            if charge_power_mw < 0:
+                less_dch = min(excess, -charge_power_mw)
+                charge_power_mw += less_dch
+                excess -= less_dch
+            pv_curtail_mw = min(excess, pv_mw)
+            export_to_grid_mw = pv_mw - load_mw - charge_power_mw - pv_curtail_mw
 
     # =============================================================
     # 11. NEXT INTERNAL EVENT (battery full / empty)

@@ -1,0 +1,56 @@
+{
+  "name": "street_12",
+  "description": "Single residential street, 12 houses with PV; the student's house is the last one.",
+  "seed": 2026,
+  "start_local": "2018-01-01 00:00:00",
+  "days": 59,
+  "step_s": 900,
+  "latitude": -25.4505,
+  "longitude": -49.231,
+  "n_houses": 12,
+  "spacing_m": 40.0,
+  "line_std_type": "OH1",
+  "trafo_sn_mva": 0.075,
+  "ext_grid_vm_pu": 1.0,
+  "house_avg_load_kw": [
+    0.3,
+    0.8
+  ],
+  "neighbour_pv_kwp": [
+    3.5,
+    5.6
+  ],
+  "neighbour_battery_kwh": [
+    5.0
+  ],
+  "student_pv_kwp": 12.0,
+  "student_battery_kwh": 13.5,
+  "breaker_per_phase_kw": 9.2,
+  "initial_soc_percent": 50.0,
+  "train_days": 45,
+  "utility": {
+    "v_trip_pu": 1.05,
+    "curtail_export_kw": 0.0,
+    "hold_steps": 4
+  },
+  "student_house_id": "bus13",
+  "timezone": "America/Sao_Paulo standard time (UTC-3, no DST)",
+  "end_local": "2018-02-28 23:45:00",
+  "n_steps": 5664,
+  "voltage_limits_pu": {
+    "adequate": [
+      0.92,
+      1.05
+    ],
+    "precarious_high": [
+      1.05,
+      1.06
+    ],
+    "critical_above": 1.06
+  },
+  "units": {
+    "load_kw": "kW",
+    "irradiance_wm2": "W/m2",
+    "prices": "BRL/kWh"
+  }
+}
