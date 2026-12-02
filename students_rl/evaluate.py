@@ -29,12 +29,17 @@ def _day_metrics(infos_per_step, house, soc0_kwh):
     soc_end = last["soc_kwh"] + (p * dt * 0.95 if p > 0 else p * dt / 0.90)
     bill = sum(i["energy_cost_brl"] for i in infos_per_step)
     stored_change = soc_end - soc0_kwh
+    lost = sum(i["lost_revenue_brl"] for i in infos_per_step)
+    fine = sum(i["copel_fine_brl"] for i in infos_per_step)
     return dict(
         house=house,
         bill_brl=bill,
         battery_change_kwh=stored_change,
         bill_adjusted_brl=bill - stored_change * STORED_ENERGY_VALUE_BRL_KWH,
-        lost_to_copel_brl=sum(i["lost_revenue_brl"] for i in infos_per_step),
+        lost_to_copel_brl=lost,
+        fine_brl=fine,
+        # what the day really cost: bill (battery change valued), curtailed PV, Copel fine
+        total_cost_brl=bill - stored_change * STORED_ENERGY_VALUE_BRL_KWH + lost + fine,
         curtailed_kwh=sum(i["curtailed_kwh"] for i in infos_per_step),
         hours_over_105=float((v > 1.05).sum()) * dt,
         v_max_pu=float(np.nanmax(v)),
@@ -94,8 +99,8 @@ def evaluate_stage2(bundle_path, policy=None, split="eval", reward_fn=None, obse
 
 def compare(daily_policy, daily_baseline):
     """Average per day: policy vs duilio, for the columns that matter."""
-    cols = ["bill_adjusted_brl", "lost_to_copel_brl", "curtailed_kwh", "hours_over_105", "v_max_pu",
-            "bill_brl", "battery_change_kwh"]
+    cols = ["total_cost_brl", "bill_adjusted_brl", "lost_to_copel_brl", "fine_brl", "curtailed_kwh",
+            "hours_over_105", "v_max_pu", "bill_brl", "battery_change_kwh"]
     out = pd.DataFrame({"duilio": daily_baseline[cols].mean(), "policy": daily_policy[cols].mean()})
     out["change"] = out.policy - out.duilio
     return out

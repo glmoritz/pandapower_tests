@@ -142,7 +142,10 @@ def _street_worker(remote, parent_remote, bundle_path, kwargs):
     env = StreetVecEnv(bundle_path, **kwargs)
     try:
         while True:
-            cmd, data = remote.recv()
+            try:
+                cmd, data = remote.recv()
+            except (EOFError, KeyboardInterrupt):   # the main process went away
+                break
             if cmd == "step":
                 env.step_async(data)
                 remote.send(env.step_wait())

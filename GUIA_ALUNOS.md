@@ -3,8 +3,9 @@
 Você vai treinar o controlador da bateria de uma casa com painel solar
 (um *prossumidor*) numa rua residencial simulada. Ao meio-dia todas as casas
 exportam energia, a tensão da rua sobe, e quando qualquer casa passa de
-1,05 pu a Copel corta a exportação da rua inteira. Seu agente precisa
-aprender a usar a bateria para ganhar dinheiro sem provocar o corte.
+1,05 pu a Copel corta a exportação da rua inteira e multa quem estava
+exportando. Seu agente precisa aprender a usar a bateria para ganhar
+dinheiro sem provocar sobretensão.
 
 * **Etapa 1:** só a sua casa (a última da rua) aprende; os vizinhos seguem uma
   regra fixa (a "política duilio").

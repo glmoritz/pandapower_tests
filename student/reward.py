@@ -14,6 +14,8 @@ power flow.  ``info`` is a dict; the most useful keys are:
                                  house goes above 1.05 pu)
     info["curtailed_kwh"]        PV energy you lost because of that
     info["lost_revenue_brl"]     money you lost because of that
+    info["copel_fine_brl"]       fine for the energy you exported during an
+                                 interval with overvoltage (R$ 1/kWh)
   Your house
     info["pv_kw"], info["load_kw"], info["battery_kw"] (+ charging), info["soc_frac"] (0..1)
     info["grid_kw"] (+ import, - export), info["import_kwh"], info["export_kwh"]
@@ -22,7 +24,8 @@ power flow.  ``info`` is a dict; the most useful keys are:
     info["import_price_brl_kwh"], info["export_price_brl_kwh"]
     info["energy_cost_brl"]   what this step cost you (negative = you earned)
   The street
-    info["street_v_max_pu"], info["trafo_loading_percent"], info["n_houses_curtailed"]
+    info["street_v_max_pu"], info["trafo_loading_percent"], info["n_houses_curtailed"],
+    info["street_over_limit"]  True if any house of the street went above 1.05 pu this step
   Stage 2 only
     info["street"]   the info dict of every house, {house_id: info}
 
@@ -32,4 +35,4 @@ Return a float: higher is better.
 
 def reward(info):
     # Starting point: pay less, lose less to Copel.  Improve it!
-    return -(info["energy_cost_brl"] + info["lost_revenue_brl"])
+    return -(info["energy_cost_brl"] + info["lost_revenue_brl"] + info["copel_fine_brl"])

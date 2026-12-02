@@ -101,14 +101,15 @@ def train_sb3(args, out, reward, observation):
                    **{f"{k}_duilio": v for k, v in c.duilio.items()})
         progress.append(row)
         pd.DataFrame(progress).to_csv(os.path.join(out, "progress.csv"), index=False)
-        print(f"[{done_steps:>9} steps, {row['minutes']:.1f} min] bill+lost R$/day: "
-              f"policy {c.policy.bill_adjusted_brl + c.policy.lost_to_copel_brl:.2f} vs duilio "
-              f"{c.duilio.bill_adjusted_brl + c.duilio.lost_to_copel_brl:.2f} | curtailed kWh/day "
-              f"{c.policy.curtailed_kwh:.1f} vs {c.duilio.curtailed_kwh:.1f}", flush=True)
+        print(f"[{done_steps:>9} steps, {row['minutes']:.1f} min] total cost R$/day: "
+              f"policy {c.policy.total_cost_brl:.2f} vs duilio {c.duilio.total_cost_brl:.2f} | "
+              f"fine {c.policy.fine_brl:.2f} vs {c.duilio.fine_brl:.2f} | curtailed kWh/day "
+              f"{c.policy.curtailed_kwh:.1f} vs {c.duilio.curtailed_kwh:.1f} | h>1.05 "
+              f"{c.policy.hours_over_105:.2f} vs {c.duilio.hours_over_105:.2f}", flush=True)
         model.save(os.path.join(out, "model_last.zip"))
         venv.save(os.path.join(out, "vecnormalize_last.pkl"))
         # keep the best evaluation so far: training (stage 2 above all) can get worse again
-        score = c.policy.bill_adjusted_brl + c.policy.lost_to_copel_brl     # lower is better
+        score = c.policy.total_cost_brl     # lower is better
         if best is None or score < best[0]:
             best = (score, copy.deepcopy(model.policy.state_dict()), copy.deepcopy(venv.obs_rms), done_steps)
             model.save(os.path.join(out, "model.zip"))
@@ -117,6 +118,7 @@ def train_sb3(args, out, reward, observation):
     model.policy.load_state_dict(best[1])
     venv.obs_rms = best[2]
     print(f"best checkpoint: {best[3]} steps ({best[0]:.2f} R$/day); last one in model_last.zip", flush=True)
+    venv.close()          # stops the street processes (stage 2); normalize_obs still works
     return policy
 
 

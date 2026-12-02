@@ -256,9 +256,14 @@ inversores:
   **todas as casas da rua** fica **bloqueada por 1 hora**.
 * Durante o bloqueio, o painel ainda alimenta a casa e a bateria, mas o
   excedente é perdido (*curtailment*).
+* Além disso, a Copel **multa em R$ 1,00 cada kWh exportado** no intervalo
+  em que a tensão passou do limite. Pagam só as casas que estavam exportando;
+  quem estava consumindo ou carregando a bateria não paga nada.
 
-Você paga duas vezes: perde a venda da energia, e se a bateria já estava
-cheia, perde a energia também.
+A multa usa só o que o medidor mede (energia exportada e tensão), como uma
+regra real teria de fazer. Ela vale a qualquer hora: sem ela, provocar
+sobretensão à noite, descarregando a bateria para vender na ponta, sairia
+quase de graça, porque à noite não há sol para ser cortado.
 
 **Por que a rua inteira?** A sobretensão é causada pelo conjunto das casas,
 mas aparece quase sempre no fim da rua. Se só a casa que passou do limite

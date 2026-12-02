@@ -9,6 +9,10 @@ One call to ``Street.step`` advances the whole street by one step (15 min):
    the next ``hold_steps`` steps.  With ``scope="house"``: only the house whose
    bus went above the limit.  PV can still feed the house and the battery;
    only the energy that would have gone to the grid is lost.
+   Copel also fines ``fine_brl_per_kwh`` on every kWh exported during an
+   interval in which the limit was exceeded (by every exporting house of the
+   street, or with scope "house" only by the house that exceeded it).  Copel
+   only knows what the meters measure: exported energy and voltage.
 2. Every house runs ``household_core.household_step``.  Houses listed in
    ``setpoints`` use the given battery setpoint (a learning agent); all other
    houses use the duilio rule-based policy.
@@ -31,6 +35,7 @@ DEFAULT_UTILITY = dict(
     curtail_export_kw=0.0,   # export allowed while curtailed
     hold_steps=4,            # how long the curtailment lasts (4 x 15 min = 1 h)
     scope="street",          # "street": everyone under the transformer pays; "house": only who tripped
+    fine_brl_per_kwh=1.0,    # fine on energy exported during an interval with overvoltage
 )
 
 
@@ -155,21 +160,25 @@ class Street:
         v_prev = self.v
         res = {h: self._house_step(h, k, setpoints.get(h), cap[h]) for h in self.ids}
         converged = self._solve(res)
+        fined = set()
         if converged:
             self.v = self._bus_voltages()
-            for h in tripped_houses(self.v, self.utility):
+            fined = set(tripped_houses(self.v, self.utility))
+            for h in fined:
                 self.curtail_until[h] = k + 1 + self.utility["hold_steps"]
         street = {
             "street_v_max_pu": float(max(v.max() for v in self.v.values())) if converged else np.nan,
             "trafo_loading_percent": float(self.net.res_trafo_3ph.loading_percent.iloc[0]) if converged else np.nan,
             "n_houses_curtailed": int(sum(curtailed.values())),
+            "street_over_limit": bool(converged and max(v.max() for v in self.v.values()) > self.utility["v_trip_pu"]),
         }
-        infos = {h: self.house_info(h, k, res[h], v_prev[h], curtailed[h], street, converged) for h in self.ids}
+        infos = {h: self.house_info(h, k, res[h], v_prev[h], curtailed[h], street, converged, h in fined)
+                 for h in self.ids}
         self.last_infos = infos
         self.k += 1
         return infos, converged
 
-    def house_info(self, h, k, res, v_prev, curtailed, street, converged):
+    def house_info(self, h, k, res, v_prev, curtailed, street, converged, fined=False):
         """Everything a reward function may use, for one house and one step."""
         i = self.ids.index(h)
         ts = self.b.timestamps[k]
@@ -192,6 +201,7 @@ class Street:
             "curtailed_by_copel": bool(curtailed),
             "curtailed_kwh": curtailed_kwh,
             "lost_revenue_brl": curtailed_kwh * self.p_exp[k],
+            "copel_fine_brl": export_kwh * self.utility["fine_brl_per_kwh"] if fined else 0.0,
             # the house
             "house_id": h, "position": int(row.position), "pv_kwp": float(row.pv_kwp),
             "battery_kwh_capacity": float(row.battery_kwh),
