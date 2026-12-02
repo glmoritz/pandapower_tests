@@ -56,7 +56,7 @@ DEFAULTS = dict(
     initial_soc_percent=50.0,
     train_days=45,                # first 45 days for training, rest held out
     # Copel curtailment rule (see students_rl/street.py)
-    utility=dict(v_trip_pu=1.05, curtail_export_kw=0.0, hold_steps=4),
+    utility=dict(v_trip_pu=1.05, curtail_export_kw=0.0, hold_steps=4, scope="street"),
 )
 
 

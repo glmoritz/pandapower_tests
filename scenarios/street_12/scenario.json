@@ -31,7 +31,8 @@
   "utility": {
     "v_trip_pu": 1.05,
     "curtail_export_kw": 0.0,
-    "hold_steps": 4
+    "hold_steps": 4,
+    "scope": "street"
   },
   "student_house_id": "bus13",
   "timezone": "America/Sao_Paulo standard time (UTC-3, no DST)",

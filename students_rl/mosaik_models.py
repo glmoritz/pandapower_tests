@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from students_rl.bundle import load_bundle
-from students_rl.street import DEFAULT_UTILITY
+from students_rl.street import DEFAULT_UTILITY, tripped_houses
 
 NO_LIMIT_MW = 1e9   # "no export limit"
 
@@ -62,8 +62,11 @@ class ParquetHouseInputs(mosaik_api.Simulator):
 
 # ---------------------------------------------------------------------------
 class CopelController(mosaik_api.Simulator):
-    """If a house's bus went above v_trip_pu in the previous step, its export
-    limit is ``curtail_export_kw`` for the next ``hold_steps`` steps."""
+    """Copel's rule, same as ``students_rl.street``: if a bus went above
+    v_trip_pu in the previous step, the export limit is ``curtail_export_kw``
+    for the next ``hold_steps`` steps, for every house of the street
+    (scope "street") or only for that house (scope "house").  All Copel
+    entities must live in this one simulator instance."""
     META = {
         "api_version": "3.0", "type": "time-based",
         "models": {"Copel": {"public": True, "params": ["house_id"],
@@ -92,12 +95,13 @@ class CopelController(mosaik_api.Simulator):
 
     def step(self, time, inputs, max_advance):
         k = time // self.time_step
-        for eid, e in self.ent.items():
-            v = [float(np.max(list(inputs.get(eid, {}).get(a, {0: 1.0}).values())))
-                 for a in ("Vm_a[pu]", "Vm_b[pu]", "Vm_c[pu]")]
-            # these voltages are from step k-1 (time-shifted connection)
-            if k > 0 and max(v) > self.u["v_trip_pu"]:
-                e["until"] = (k - 1) + 1 + self.u["hold_steps"]
+        # these voltages are from step k-1 (time-shifted connection)
+        v = {eid: [float(np.max(list(inputs.get(eid, {}).get(a, {0: 1.0}).values())))
+                   for a in ("Vm_a[pu]", "Vm_b[pu]", "Vm_c[pu]")] for eid in self.ent}
+        if k > 0:
+            for eid in tripped_houses(v, self.u):
+                self.ent[eid]["until"] = (k - 1) + 1 + self.u["hold_steps"]
+        for e in self.ent.values():
             e["curtailed"] = k < e["until"]
         return time + self.time_step
 

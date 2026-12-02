@@ -28,6 +28,8 @@ OBS_NAMES = [
     "curtailed_by_copel", "soc_frac", "pv_frac", "load_kw_div5",
     "hour_sin", "hour_cos", "import_price", "export_price", "weekend_or_holiday",
     "position_frac", "pv_kwp_div10", "battery_kwh_div10",
+    # the street signal broadcast by Copel
+    "street_v_max_prev", "street_frac_curtailed", "street_mean_soc",
 ]
 OBS_INDEX = {n: i for i, n in enumerate(OBS_NAMES)}
 
@@ -54,6 +56,9 @@ def default_observation(o):
         o["position"] / o["n_houses"],
         o["pv_kwp"] / 10.0,
         o["battery_kwh_capacity"] / 10.0,
+        (o["street_v_max_prev_pu"] - 1.0) * 10,
+        o["street_frac_curtailed"],
+        o["street_mean_soc_frac"],
     ], dtype=np.float32)
 
 

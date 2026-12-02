@@ -4,9 +4,11 @@ Street: the physics shared by the single-house and the shared-policy environment
 One call to ``Street.step`` advances the whole street by one step (15 min):
 
 1. Copel's rule sets each house's export limit from what Copel saw in the
-   previous step: a house whose bus went above ``v_trip_pu`` may not export
-   for the next ``hold_steps`` steps.  Its PV can still feed the house and the
-   battery; only the energy that would have gone to the grid is lost.
+   previous step.  With ``scope="street"`` (default): if any bus of the
+   transformer went above ``v_trip_pu``, no house of the street may export for
+   the next ``hold_steps`` steps.  With ``scope="house"``: only the house whose
+   bus went above the limit.  PV can still feed the house and the battery;
+   only the energy that would have gone to the grid is lost.
 2. Every house runs ``household_core.household_step``.  Houses listed in
    ``setpoints`` use the given battery setpoint (a learning agent); all other
    houses use the duilio rule-based policy.
@@ -28,7 +30,18 @@ DEFAULT_UTILITY = dict(
     v_trip_pu=1.05,          # PRODIST adequate upper limit
     curtail_export_kw=0.0,   # export allowed while curtailed
     hold_steps=4,            # how long the curtailment lasts (4 x 15 min = 1 h)
+    scope="street",          # "street": everyone under the transformer pays; "house": only who tripped
 )
+
+
+def tripped_houses(v_by_house, utility):
+    """Houses whose export Copel blocks after seeing these bus voltages."""
+    over = [h for h, v in v_by_house.items() if max(v) > utility["v_trip_pu"]]
+    if utility.get("scope", "street") == "street" and over:
+        return list(v_by_house)
+    if utility.get("scope", "street") not in ("street", "house"):
+        raise ValueError(f"utility scope must be 'street' or 'house', not {utility['scope']!r}")
+    return over
 
 
 def entity_for(row, initial_soc_percent=None):
@@ -144,9 +157,8 @@ class Street:
         converged = self._solve(res)
         if converged:
             self.v = self._bus_voltages()
-            for h in self.ids:
-                if self.v[h].max() > self.utility["v_trip_pu"]:
-                    self.curtail_until[h] = k + 1 + self.utility["hold_steps"]
+            for h in tripped_houses(self.v, self.utility):
+                self.curtail_until[h] = k + 1 + self.utility["hold_steps"]
         street = {
             "street_v_max_pu": float(max(v.max() for v in self.v.values())) if converged else np.nan,
             "trafo_loading_percent": float(self.net.res_trafo_3ph.loading_percent.iloc[0]) if converged else np.nan,
@@ -210,7 +222,13 @@ class Street:
         e = self.ent[h]
         cap = e["StorageCapacity_MWh"]
         v = self.v[h]
+        caps = [self.ent[x]["StorageCapacity_MWh"] for x in self.ids]
+        socs = [self.ent[x]["SOC[MWh]"] for x in self.ids]
         return {
+            # the street signal Copel broadcasts (measured in the previous step)
+            "street_v_max_prev_pu": float(max(x.max() for x in self.v.values())),
+            "street_frac_curtailed": sum(k < u for u in self.curtail_until.values()) / len(self.ids),
+            "street_mean_soc_frac": float(sum(socs) / sum(caps)) if sum(caps) > 0 else 0.0,
             "timestamp": ts, "hour": ts.hour + ts.minute / 60.0,
             "is_weekend_or_holiday": ts.weekday() >= 5 or ts.date() in HOLIDAYS,
             "v_prev_pu": {"a": float(v[0]), "b": float(v[1]), "c": float(v[2])},

@@ -4,6 +4,7 @@ import sys
 import warnings
 
 import numpy as np
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -16,11 +17,14 @@ from students_rl.street import Street  # noqa: E402
 BUNDLE = os.path.join(ROOT, "scenarios", "street_12")
 
 
-def test_street_matches_mosaik(tmp_path):
+@pytest.mark.parametrize("scope", ["street", "house"])
+def test_street_matches_mosaik(tmp_path, scope):
     start_day, days = 10, 2
-    res = run_scenario(BUNDLE, str(tmp_path / "m.parquet"), start_day=start_day, days=days, record_lines=False)
+    utility = {"scope": scope}
+    res = run_scenario(BUNDLE, str(tmp_path / "m.parquet"), start_day=start_day, days=days, record_lines=False,
+                       utility=utility)
     b = load_bundle(BUNDLE)
-    s = Street(b)
+    s = Street(b, utility=utility)
     s.reset(start_day * b.steps_per_day)
     n = days * b.steps_per_day
     v_street = {h: [] for h in s.ids}
@@ -45,3 +49,8 @@ def test_street_matches_mosaik(tmp_path):
         np.testing.assert_allclose(np.array(v_street[r.house_id]), vm, atol=1e-9, err_msg=r.house_id)
         np.testing.assert_allclose(soc_street[r.house_id], soc[f"HouseholdProducer_{r.house_id}"], atol=1e-9)
         np.testing.assert_array_equal(cur_street[r.house_id], cur[f"Copel_{r.house_id}"].astype(bool))
+    flags = np.array([cur_street[h] for h in s.ids])
+    if scope == "street":      # the whole transformer is curtailed together
+        assert (flags == flags[0]).all()
+    else:                      # houses near the transformer are spared
+        assert not (flags == flags[0]).all()

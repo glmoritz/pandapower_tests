@@ -6,8 +6,8 @@ Train an agent with the reward and observation in the ``student/`` folder.
     python -m students_rl.train --stage 1 --algo student --name my_own_algorithm
 
 Everything goes to runs/<name>/:
-    model.zip, vecnormalize.pkl     the trained agent (stable-baselines3)
     progress.csv                    evaluation on held-out days during training
+    model.zip, vecnormalize.pkl     PPO: the best checkpoint (model_last.zip: the last one)
     eval_daily.csv                  final evaluation, one row per day (and house)
     summary.txt                     final comparison with the duilio policy
 
@@ -16,6 +16,7 @@ student/agent.py, so you can run your own algorithm on LABIC the same way.
 --student <folder> uses another folder instead of student/ (one per student).
 """
 import argparse
+import copy
 import importlib
 import os
 import sys
@@ -82,6 +83,7 @@ def train_sb3(args, out, reward, observation):
         return model.predict(venv.normalize_obs(np.asarray(obs, dtype=np.float32)), deterministic=True)[0]
 
     progress = []
+    best = None   # (score, policy weights, observation statistics, steps)
     chunk = max(args.steps // args.evals, 1)
     t0 = time.time()
     done_steps = 0
@@ -100,8 +102,18 @@ def train_sb3(args, out, reward, observation):
               f"policy {c.policy.bill_adjusted_brl + c.policy.lost_to_copel_brl:.2f} vs duilio "
               f"{c.duilio.bill_adjusted_brl + c.duilio.lost_to_copel_brl:.2f} | curtailed kWh/day "
               f"{c.policy.curtailed_kwh:.1f} vs {c.duilio.curtailed_kwh:.1f}", flush=True)
-        model.save(os.path.join(out, "model.zip"))
-        venv.save(os.path.join(out, "vecnormalize.pkl"))
+        model.save(os.path.join(out, "model_last.zip"))
+        venv.save(os.path.join(out, "vecnormalize_last.pkl"))
+        # keep the best evaluation so far: training (stage 2 above all) can get worse again
+        score = c.policy.bill_adjusted_brl + c.policy.lost_to_copel_brl     # lower is better
+        if best is None or score < best[0]:
+            best = (score, copy.deepcopy(model.policy.state_dict()), copy.deepcopy(venv.obs_rms), done_steps)
+            model.save(os.path.join(out, "model.zip"))
+            venv.save(os.path.join(out, "vecnormalize.pkl"))
+    # the final evaluation and model.zip use the best checkpoint
+    model.policy.load_state_dict(best[1])
+    venv.obs_rms = best[2]
+    print(f"best checkpoint: {best[3]} steps ({best[0]:.2f} R$/day); last one in model_last.zip", flush=True)
     return policy
 
 
