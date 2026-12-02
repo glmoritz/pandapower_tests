@@ -130,7 +130,8 @@ def main():
         policy = train_sb3(args, out, reward, observation)
     else:
         agent = importlib.import_module(f"{args.student}.agent")
-        policy = agent.train(make_env_fn(args.bundle, args.stage, reward, observation), args.steps, out)
+        policy = agent.train(make_env_fn(args.bundle, args.stage, reward, observation), args.steps, out,
+                             n_envs=args.envs)
 
     daily, base = evaluate(args.bundle, args.stage, policy, reward, observation)
     daily.assign(policy="trained").to_csv(os.path.join(out, "eval_daily.csv"), index=False)

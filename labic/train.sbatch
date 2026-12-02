@@ -21,5 +21,5 @@ set -euo pipefail
 IMAGE="${DUILIO_IMAGE:-$HOME/images/duilio-rl.sif}"
 echo "node $(hostname), ${SLURM_CPUS_PER_TASK} CPUs, image ${IMAGE}, args: $*"
 
-apptainer exec --pwd "$SLURM_SUBMIT_DIR" --bind "$SLURM_SUBMIT_DIR" "$IMAGE" \
+apptainer exec --env PYTHONNOUSERSITE=1 --pwd "$SLURM_SUBMIT_DIR" --bind "$SLURM_SUBMIT_DIR" "$IMAGE" \
     python3 -m students_rl.train --envs "$SLURM_CPUS_PER_TASK" "$@"

@@ -12,6 +12,8 @@ From: python:3.12-slim
 %environment
     export PYTHONUNBUFFERED=1
     export OMP_NUM_THREADS=1
+    # ignore packages in ~/.local (the home folder is mounted inside the container)
+    export PYTHONNOUSERSITE=1
 
 %labels
     Description Python environment for the duilio RL student project (code is NOT inside the image)
