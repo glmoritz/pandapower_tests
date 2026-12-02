@@ -217,6 +217,7 @@ class Street:
             "soc_frac": (e["SOC[MWh]"] / cap) if cap > 0 else 0.0,
             "pv_kw": self.irr[i, k] / 1000.0 * float(row.pv_kwp),
             "pv_kwp": float(row.pv_kwp),
+            "battery_kwh_capacity": float(row.battery_kwh),
             "load_kw": float(self.load_kw[i, k]),
             "position": int(row.position), "n_houses": len(self.ids),
             "posto": self.posto[k], "import_price_brl_kwh": float(self.p_imp[k]),

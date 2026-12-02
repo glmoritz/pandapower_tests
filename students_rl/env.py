@@ -37,6 +37,8 @@ def default_observation(o):
         o["import_price_brl_kwh"], o["export_price_brl_kwh"],
         float(o["is_weekend_or_holiday"]),
         o["position"] / o["n_houses"],
+        o["pv_kwp"] / 10.0,
+        o["battery_kwh_capacity"] / 10.0,
     ], dtype=np.float32)
 
 
