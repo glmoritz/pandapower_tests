@@ -18,6 +18,10 @@ Você escreve três coisas, todas na pasta `student/`:
 | `student/observation.py` | (opcional) o que o agente vê |
 | `student/agent.py` | o **algoritmo de aprendizado** (um DQN, com 4 partes para completar) |
 
+Antes dos notebooks, leia o [`TEORIA.md`](TEORIA.md): redes de distribuição,
+por que a tensão sobe com o sol, baterias, tarifa e o básico de aprendizado
+por reforço.
+
 O resto (`students_rl/`, `household_producer/`) é o simulador. Não precisa
 mexer; se achar um erro, avise o professor.
 
