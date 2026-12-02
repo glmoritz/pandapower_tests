@@ -1,0 +1,20 @@
+# Student environment (Windows, Linux, LABIC). Python 3.12.
+# No Postgres needed: the scenario comes as parquet files.
+numpy==1.26.4
+pandas==2.2.3
+pyarrow==18.1.0
+scipy==1.13.1
+networkx==3.4.2
+numba==0.61.2
+pandapower==2.14.11
+pvlib==0.9.5
+mosaik==3.5.0
+mosaik-api-v3==3.0.13
+typing_extensions>=4.13
+gymnasium==1.4.0
+stable-baselines3==2.9.2
+torch>=2.5          # CPU build is enough; on Linux use --index-url https://download.pytorch.org/whl/cpu
+matplotlib==3.10.1
+tqdm==4.67.1
+ipykernel==6.29.5
+notebook>=7

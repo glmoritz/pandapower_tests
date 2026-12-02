@@ -153,6 +153,7 @@ class Street:
             "n_houses_curtailed": int(sum(curtailed.values())),
         }
         infos = {h: self.house_info(h, k, res[h], v_prev[h], curtailed[h], street, converged) for h in self.ids}
+        self.last_infos = infos
         self.k += 1
         return infos, converged
 

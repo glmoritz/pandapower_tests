@@ -49,7 +49,7 @@ class MultiHouseEnv:
         self.start_days = day_ranges(self.bundle, split, self.episode_steps)
         self.rng = np.random.default_rng(seed)
         self.n = len(self.house_ids)
-        self.obs_dim = self.reset().shape[1]
+        self.obs_dim = self.reset().shape[1] if self.n else 0
 
     def reset(self, day=None, initial_soc_percent=None):
         if day is None:
@@ -79,6 +79,8 @@ class MultiHouseEnv:
         return self._observe(), rewards, done, infos
 
     def _observe(self):
+        if not self.n:
+            return np.zeros((0, 0), dtype=np.float32)
         return np.stack([np.asarray(self.observation_fn(self.street.observation_info(h)), dtype=np.float32)
                          for h in self.house_ids])
 

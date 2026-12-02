@@ -1,0 +1,17 @@
+Bootstrap: docker
+From: python:3.12-slim
+
+%files
+    requirements-student.txt /opt/requirements-student.txt
+
+%post
+    pip install --no-cache-dir --upgrade pip
+    pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+    pip install --no-cache-dir -r /opt/requirements-student.txt
+
+%environment
+    export PYTHONUNBUFFERED=1
+    export OMP_NUM_THREADS=1
+
+%labels
+    Description Python environment for the duilio RL student project (code is NOT inside the image)
