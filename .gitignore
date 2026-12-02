@@ -4,3 +4,4 @@ __pycache__/
 runs/
 labic/*.sif
 labic/build.log
+reference_solution/
