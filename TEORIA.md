@@ -380,8 +380,13 @@ PPO (notebook 03) aprende a política diretamente.
   recompensa só conta dinheiro, esvaziar a bateria no fim do dia parece
   lucro (notebook 02). Toda recompensa precisa ser testada.
 * **Treino × avaliação.** O agente treina em 45 dias e é avaliado em 14
-  dias que nunca viu. Se ele vai bem no treino e mal na avaliação, decorou
-  em vez de aprender.
+  dias que nunca viu, simulados em sequência. Se ele vai bem no treino e mal
+  na avaliação, decorou em vez de aprender.
+* **O tamanho do episódio importa.** Com episódios de um dia, todo episódio
+  começa à meia-noite com a bateria num nível sorteado, e o agente pode
+  aprender vícios ligados a isso (como esvaziar a bateria à meia-noite).
+  Episódios de vários dias (`--episode-days 3`) são mais parecidos com a vida
+  real, mas cada um demora mais.
 
 ---
 

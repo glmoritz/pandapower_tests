@@ -102,11 +102,13 @@ python -m students_rl.train --stage 2 --envs 2 --steps 40000 --name etapa2
 | `--algo ppo` (padrão) / `--algo student` | PPO pronto / o seu `student/agent.py` |
 | `--steps` | quantos passos de 15 min simular no total |
 | `--envs` | quantas ruas simular em paralelo (use o número de núcleos) |
+| `--episode-days` | quantos dias seguidos dura cada episódio de treino (padrão 1) |
 | `--name` | nome da pasta de resultados em `runs/` |
 
 O resultado fica em `runs/<nome>/`: o agente treinado, `progress.csv`
 (avaliação durante o treino) e `summary.txt` (comparação com a política
-duilio nos 14 dias que o agente nunca viu). No PPO, `model.zip` é o agente
+duilio nos 14 dias que o agente nunca viu, simulados em sequência, com a
+bateria passando de um dia para o outro). No PPO, `model.zip` é o agente
 com a **melhor** avaliação durante o treino (o último fica em
 `model_last.zip`).
 

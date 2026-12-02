@@ -59,21 +59,32 @@ def _split_days(bundle, split):
 
 
 def evaluate_stage1(bundle_path, policy=None, split="eval", reward_fn=None, observation_fn=None,
-                    initial_soc_percent=50.0, keep_steps=False):
-    """One row per day for the student's house. Returns (daily, steps)."""
+                    initial_soc_percent=50.0, keep_steps=False, continuous=True):
+    """One row per day for the student's house. Returns (daily, steps).
+
+    continuous=False simulates every day on its own, each starting at 0h with
+    ``initial_soc_percent`` (like one-day training episodes)."""
     b = load_bundle(bundle_path)
     first, n_days = _split_days(b, split)
-    env = DuilioEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn, split=split,
-                    episode_days=n_days, student_policy="duilio" if policy is None else "agent",
-                    random_initial_soc=False)
-    obs, _ = env.reset(options={"day": first, "initial_soc_percent": initial_soc_percent})
-    infos, rewards, done = [], [], False
-    while not done:
-        a = 0.0 if policy is None else policy(obs)
-        obs, r, term, trunc, info = env.step(np.atleast_1d(np.asarray(a, dtype=np.float32)))
-        infos.append(info)
-        rewards.append(r)
-        done = term or trunc
+    kind = "duilio" if policy is None else "agent"
+    if continuous:
+        env = DuilioEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn, split=split,
+                        episode_days=n_days, student_policy=kind, random_initial_soc=False)
+        starts = [first]
+    else:
+        env = DuilioEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn, split=split,
+                        student_policy=kind, random_initial_soc=False)
+        starts = list(range(first, first + n_days))
+    infos, rewards = [], []
+    for day in starts:
+        obs, _ = env.reset(options={"day": day, "initial_soc_percent": initial_soc_percent})
+        done = False
+        while not done:
+            a = 0.0 if policy is None else policy(obs)
+            obs, r, term, trunc, info = env.step(np.atleast_1d(np.asarray(a, dtype=np.float32)))
+            infos.append(info)
+            rewards.append(r)
+            done = term or trunc
     rows, steps, spd = [], [], b.steps_per_day
     for j in range(0, len(infos), spd):
         day_infos, day = infos[j:j + spd], first + j // spd
