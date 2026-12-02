@@ -23,6 +23,21 @@ from students_rl.bundle import load_bundle
 from students_rl.street import Street
 
 
+OBS_NAMES = [
+    "v_a_prev", "v_b_prev", "v_c_prev",     # (V - 1) * 10: 0.5 means 1.05 pu
+    "curtailed_by_copel", "soc_frac", "pv_frac", "load_kw_div5",
+    "hour_sin", "hour_cos", "import_price", "export_price", "weekend_or_holiday",
+    "position_frac", "pv_kwp_div10", "battery_kwh_div10",
+]
+OBS_INDEX = {n: i for i, n in enumerate(OBS_NAMES)}
+
+
+def obs_hour(obs):
+    """Hour of day (0..24) from a default observation (1-D or batch)."""
+    obs = np.asarray(obs)
+    return (np.degrees(np.arctan2(obs[..., OBS_INDEX["hour_sin"]], obs[..., OBS_INDEX["hour_cos"]])) / 15.0) % 24
+
+
 def default_observation(o):
     """The observation vector given to the agent. Students may write their own."""
     h = o["hour"]

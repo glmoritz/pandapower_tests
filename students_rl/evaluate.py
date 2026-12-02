@@ -99,3 +99,23 @@ def compare(daily_policy, daily_baseline):
     out = pd.DataFrame({"duilio": daily_baseline[cols].mean(), "policy": daily_policy[cols].mean()})
     out["change"] = out.policy - out.duilio
     return out
+
+
+def load_ppo_policy(run_dir, bundle_path, stage=1, reward_fn=None, observation_fn=None):
+    """Policy function from a run folder written by students_rl.train (PPO)."""
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.vec_env import DummyVecEnv, VecNormalize
+    import os
+    if stage == 1:
+        dummy = DummyVecEnv([lambda: DuilioEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn)])
+    else:
+        from students_rl.shared_env import StreetVecEnv
+        dummy = StreetVecEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn)
+    norm = VecNormalize.load(os.path.join(run_dir, "vecnormalize.pkl"), dummy)
+    norm.training = False
+    model = PPO.load(os.path.join(run_dir, "model.zip"), device="cpu")
+
+    def policy(obs):
+        a = model.predict(norm.normalize_obs(np.asarray(obs, dtype=np.float32)), deterministic=True)[0]
+        return a
+    return policy

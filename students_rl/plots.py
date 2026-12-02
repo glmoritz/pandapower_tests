@@ -31,7 +31,7 @@ def plot_street(bundle, ax=None):
 def plot_bus_voltages(results, bundle, ax=None):
     """Highest phase voltage of every house bus over time."""
     ax = ax or plt.subplots(figsize=(12, 4))[1]
-    vmax = np.maximum.reduce([pivot(results, f"Vm_{p}[pu]") for p in "abc"])
+    vmax = pd.concat([pivot(results, f"Vm_{p}[pu]") for p in "abc"]).groupby(level=0).max()
     cmap = plt.get_cmap("viridis")
     n = len(bundle.houses)
     for r in bundle.houses.sort_values("position").itertuples():

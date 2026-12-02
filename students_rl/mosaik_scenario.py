@@ -143,3 +143,18 @@ def pivot(results, attr):
     """One column per entity for one attribute, indexed by timestamp."""
     df = results[results.attr == attr]
     return df.pivot_table(index="timestamp", columns="entity", values="value")
+
+
+def summary_by_house(results, bundle):
+    """Curtailed energy and hours above 1.05 pu for each house in a mosaik run."""
+    dt_h = bundle.step_s / 3600.0
+    cur = pivot(results, "Curtailment[MW]") * 1000.0 * dt_h
+    vmax = pd.concat([pivot(results, f"Vm_{p}[pu]") for p in "abc"]).groupby(level=0).max()
+    rows = []
+    for r in bundle.houses.sort_values("position").itertuples():
+        rows.append(dict(house=r.house_id, position=r.position, pv_kwp=round(r.pv_kwp, 1),
+                         battery_kwh=r.battery_kwh, policy=r.policy,
+                         curtailed_kwh=cur[f"HouseholdProducer_{r.house_id}"].sum(),
+                         hours_over_105=float((vmax[f"Bus-{r.bus}"] > 1.05).sum()) * dt_h,
+                         v_max_pu=float(vmax[f"Bus-{r.bus}"].max())))
+    return pd.DataFrame(rows).set_index("house")
