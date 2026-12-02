@@ -28,7 +28,8 @@ aqui quando um conceito aparecer nos notebooks.
   rua, onde fica a sua casa.
 * Se a tensão em **qualquer** casa passa de 1,05 pu, a Copel (neste projeto)
   **corta a exportação de todas as casas do transformador** por 1 hora. A
-  energia que iria para a rede é perdida.
+  energia que iria para a rede é perdida. E quem estava exportando naquele
+  intervalo paga **multa** de R$ 1,00 por kWh.
 * A bateria pode guardar o sol do meio-dia (o que reduz a exportação e,
   portanto, a tensão) e devolver à noite, quando a energia é mais cara.
 
@@ -211,6 +212,11 @@ O "corte da Copel" do simulador é uma versão simplificada disso.
 carga tem 95% de eficiência e a descarga, 90%: de cada 1 kWh que você
 guarda, volta ~0,86 kWh. Por isso guardar energia só compensa se ela valer
 mais quando você a usar (ou se de outro modo ela seria perdida no corte).
+
+**De onde vem a carga.** Quando o agente manda carregar, o que o painel não
+cobre vem da rede: a bateria pode ser carregada com energia comprada da
+Copel. A política duilio nunca faz isso; o seu agente pode fazer, se valer a
+pena.
 
 **A política duilio** (a regra fixa dos vizinhos): carrega com todo o
 excedente do painel assim que ele aparece, descarrega sempre que a casa

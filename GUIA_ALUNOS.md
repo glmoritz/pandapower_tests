@@ -106,7 +106,18 @@ python -m students_rl.train --stage 2 --envs 2 --steps 40000 --name etapa2
 
 O resultado fica em `runs/<nome>/`: o agente treinado, `progress.csv`
 (avaliação durante o treino) e `summary.txt` (comparação com a política
-duilio nos 14 dias que o agente nunca viu).
+duilio nos 14 dias que o agente nunca viu). No PPO, `model.zip` é o agente
+com a **melhor** avaliação durante o treino (o último fica em
+`model_last.zip`).
+
+A principal medida é o **custo total** por casa e por dia (`total_cost_brl`):
+a conta de luz (com a carga que sobrou na bateria valorizada), mais o sol
+cortado pela Copel, mais a multa. Quanto menor, melhor; negativo quer dizer
+que a casa ganhou dinheiro. O treino imprime essa medida a cada avaliação:
+
+```
+[  400000 steps, 6.1 min] total cost R$/day: policy 1.14 vs duilio 2.66 | fine 0.67 vs 1.36 | ...
+```
 
 ---
 
@@ -165,7 +176,13 @@ sbatch --partition=debug --cpus-per-task=2 --mem=3G --time=00:20:00 \
 # 2) o treino de verdade (16 núcleos, até 8 h)
 sbatch labic/train.sbatch --stage 1 --steps 2000000 --name ppo_longo
 sbatch labic/train.sbatch --stage 1 --algo student --steps 1000000 --name meu_dqn
+
+# 3) etapa 2: cada núcleo simula uma rua inteira (~1 h com 16 núcleos)
+sbatch labic/train.sbatch --stage 2 --steps 6000000 --name etapa2
 ```
+
+O script já passa `--envs` igual ao número de núcleos do job: na etapa 1
+são 16 cópias da rua, na etapa 2 são 16 ruas com 12 casas cada.
 
 O nosso treino usa **só CPU**. O script pede núcleos na fila `l40s` mas
 **não reserva GPU** (não precisamos dela). Não acrescente `--gres`.
