@@ -96,7 +96,8 @@ class HouseholdProducerModel(mosaik_api.Simulator):
     
     @override    
     def init(self, sid, time_resolution, time_step, sim_start, date_format=None, type="hybrid",
-             enable_balance_breakpoint=False, balance_tolerance_mw=1e-6):
+             enable_balance_breakpoint=False, balance_tolerance_mw=1e-6,
+             event_substeps=True):
         self.type = type
         self.time_step = time_step
         if self.type != "hybrid":
@@ -110,6 +111,10 @@ class HouseholdProducerModel(mosaik_api.Simulator):
         # Opt-in only: a breakpoint() inside a batch job (e.g. SLURM) hangs it silently.
         self.enable_balance_breakpoint = bool(enable_balance_breakpoint) or env_flag.lower() in ('1', 'true', 'yes', 'on')
         self.balance_tolerance_mw = float(balance_tolerance_mw)
+        # event_substeps=True (default, campaign behaviour): extra steps when a
+        # battery becomes full/empty.  False: step only every time_step, which is
+        # what the students' Gymnasium environment does.
+        self.event_substeps = bool(event_substeps)
         
 
         return self.meta
@@ -262,6 +267,8 @@ class HouseholdProducerModel(mosaik_api.Simulator):
             self.results[eid] = {}
             self.results[eid].update(step_results)
 
+        if not self.event_substeps:
+            return time + self.time_step
         return time + next_max_adv
 
 
