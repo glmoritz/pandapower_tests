@@ -1,6 +1,10 @@
 """
 Evaluate a policy day by day and compare it with the duilio policy.
 
+The evaluation days are simulated as one continuous run (the battery carries
+over from one day to the next, as in real life); only the first day starts
+from ``initial_soc_percent``.  Metrics are then computed per day.
+
 A policy is any function ``policy(obs) -> action``:
   stage 1: obs has shape (obs_dim,), action is a number in [-1, 1]
   stage 2: obs has shape (n_houses, obs_dim), actions has shape (n_houses,)
@@ -9,7 +13,8 @@ Use ``policy=None`` for the duilio baseline.
 import numpy as np
 import pandas as pd
 
-from students_rl.env import DuilioEnv
+from students_rl.bundle import load_bundle
+from students_rl.env import DuilioEnv, day_ranges
 from students_rl.shared_env import MultiHouseEnv
 
 
@@ -48,54 +53,66 @@ def _day_metrics(infos_per_step, house, soc0_kwh):
     )
 
 
+def _split_days(bundle, split):
+    days = day_ranges(bundle, split, bundle.steps_per_day)
+    return days[0], len(days)
+
+
 def evaluate_stage1(bundle_path, policy=None, split="eval", reward_fn=None, observation_fn=None,
                     initial_soc_percent=50.0, keep_steps=False):
     """One row per day for the student's house. Returns (daily, steps)."""
+    b = load_bundle(bundle_path)
+    first, n_days = _split_days(b, split)
     env = DuilioEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn, split=split,
-                    student_policy="duilio" if policy is None else "agent", random_initial_soc=False)
-    rows, steps = [], []
-    for day in env.start_days:
-        obs, _ = env.reset(options={"day": day, "initial_soc_percent": initial_soc_percent})
-        infos, done, total_r = [], False, 0.0
-        while not done:
-            a = 0.0 if policy is None else policy(obs)
-            obs, r, term, trunc, info = env.step(np.atleast_1d(np.asarray(a, dtype=np.float32)))
-            infos.append(info)
-            total_r += r
-            done = term or trunc
-        m = _day_metrics(infos, env.student, initial_soc_percent / 100.0 * infos[0]["battery_kwh_capacity"])
-        m.update(day=day, reward=total_r)
+                    episode_days=n_days, student_policy="duilio" if policy is None else "agent",
+                    random_initial_soc=False)
+    obs, _ = env.reset(options={"day": first, "initial_soc_percent": initial_soc_percent})
+    infos, rewards, done = [], [], False
+    while not done:
+        a = 0.0 if policy is None else policy(obs)
+        obs, r, term, trunc, info = env.step(np.atleast_1d(np.asarray(a, dtype=np.float32)))
+        infos.append(info)
+        rewards.append(r)
+        done = term or trunc
+    rows, steps, spd = [], [], b.steps_per_day
+    for j in range(0, len(infos), spd):
+        day_infos, day = infos[j:j + spd], first + j // spd
+        m = _day_metrics(day_infos, env.student, day_infos[0]["soc_kwh"])
+        m.update(day=day, reward=float(sum(rewards[j:j + spd])))
         rows.append(m)
         if keep_steps:
             steps += [dict(day=day, **{k: v for k, v in i.items() if not isinstance(v, dict)},
-                           **{f"v_{p}_pu": i["v_pu"][p] for p in "abc"}) for i in infos]
+                           **{f"v_{p}_pu": i["v_pu"][p] for p in "abc"}) for i in day_infos]
     return pd.DataFrame(rows), pd.DataFrame(steps)
 
 
 def evaluate_stage2(bundle_path, policy=None, split="eval", reward_fn=None, observation_fn=None,
                     initial_soc_percent=50.0):
     """One row per (day, house). ``policy=None`` = every house on duilio."""
+    b = load_bundle(bundle_path)
+    first, n_days = _split_days(b, split)
     env = MultiHouseEnv(bundle_path, reward_fn=reward_fn, observation_fn=observation_fn, split=split,
-                        learning_houses="all" if policy is not None else [], random_initial_soc=False)
-    rows = []
-    for day in env.start_days:
-        env.reset(day=day, initial_soc_percent=initial_soc_percent)
-        per_house = {h: [] for h in env.street.ids}
-        done = False
-        while not done:
-            if policy is not None:
-                _, _, done, _ = env.step(policy(env._observe()))
-            else:
-                _, ok = env.street.step({})
-                done = (not ok) or env.street.k >= env.k0 + env.episode_steps
-            for h, i in env.street.last_infos.items():
-                per_house[h].append(i)
-        for h, infos in per_house.items():
-            m = _day_metrics(infos, h, initial_soc_percent / 100.0 * infos[0]["battery_kwh_capacity"])
-            m["day"] = day
+                        episode_days=n_days, learning_houses="all" if policy is not None else [],
+                        random_initial_soc=False)
+    env.reset(day=first, initial_soc_percent=initial_soc_percent)
+    per_house = {h: [] for h in env.street.ids}
+    done = False
+    while not done:
+        if policy is not None:
+            _, _, done, _ = env.step(policy(env._observe()))
+        else:
+            _, ok = env.street.step({})
+            done = (not ok) or env.street.k >= env.k0 + env.episode_steps
+        for h, i in env.street.last_infos.items():
+            per_house[h].append(i)
+    rows, spd = [], b.steps_per_day
+    for h, infos in per_house.items():
+        for j in range(0, len(infos), spd):
+            day_infos = infos[j:j + spd]
+            m = _day_metrics(day_infos, h, day_infos[0]["soc_kwh"])
+            m["day"] = first + j // spd
             rows.append(m)
     return pd.DataFrame(rows)
-
 
 def compare(daily_policy, daily_baseline):
     """Average per day: policy vs duilio, for the columns that matter."""

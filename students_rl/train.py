@@ -43,14 +43,14 @@ def student_functions(pkg="student"):
     return reward, observation
 
 
-def make_env_fn(bundle, stage, reward, observation):
+def make_env_fn(bundle, stage, reward, observation, episode_days=1):
     """Returns a function that builds one training environment."""
     def make():
         if stage == 1:
             from students_rl.env import DuilioEnv
-            return DuilioEnv(bundle, reward_fn=reward, observation_fn=observation)
+            return DuilioEnv(bundle, reward_fn=reward, observation_fn=observation, episode_days=episode_days)
         from students_rl.shared_env import MultiHouseEnv
-        return MultiHouseEnv(bundle, reward_fn=reward, observation_fn=observation)
+        return MultiHouseEnv(bundle, reward_fn=reward, observation_fn=observation, episode_days=episode_days)
     return make
 
 
@@ -72,12 +72,12 @@ def train_sb3(args, out, reward, observation):
     from stable_baselines3.common.vec_env import SubprocVecEnv, VecNormalize
 
     if args.stage == 1:
-        venv = make_vec_env(make_env_fn(args.bundle, 1, reward, observation), n_envs=args.envs,
+        venv = make_vec_env(make_env_fn(args.bundle, 1, reward, observation, args.episode_days), n_envs=args.envs,
                             vec_env_cls=SubprocVecEnv if args.envs > 1 else None)
     else:
         from students_rl.shared_env import make_street_vec_env
         venv = make_street_vec_env(args.bundle, n_streets=args.envs, reward_fn=reward,
-                                   observation_fn=observation, seed=args.seed)
+                                   observation_fn=observation, seed=args.seed, episode_days=args.episode_days)
     venv = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=args.gamma)
     model = PPO("MlpPolicy", venv, n_steps=96 * 2, batch_size=512, gamma=args.gamma,
                 learning_rate=args.lr, seed=args.seed, verbose=0)
@@ -129,6 +129,8 @@ def main():
     ap.add_argument("--steps", type=int, default=1_000_000)
     ap.add_argument("--envs", type=int, default=8, help="parallel environments: houses (stage 1) or streets (stage 2), one process each")
     ap.add_argument("--evals", type=int, default=10, help="evaluations during training")
+    ap.add_argument("--episode-days", type=int, default=1,
+                    help="days per training episode (the battery carries over between days)")
     ap.add_argument("--gamma", type=float, default=0.995)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--seed", type=int, default=0)
@@ -147,7 +149,8 @@ def main():
         policy = train_sb3(args, out, reward, observation)
     else:
         agent = importlib.import_module(f"{args.student}.agent")
-        policy = agent.train(make_env_fn(args.bundle, args.stage, reward, observation), args.steps, out,
+        policy = agent.train(make_env_fn(args.bundle, args.stage, reward, observation, args.episode_days),
+                             args.steps, out,
                              n_envs=args.envs)
 
     daily, base = evaluate(args.bundle, args.stage, policy, reward, observation)

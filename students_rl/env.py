@@ -73,10 +73,12 @@ def action_to_setpoint_mw(a, entity):
 
 
 def day_ranges(bundle, split, episode_steps):
+    """Days an episode of ``episode_steps`` can start on, so that it ends inside ``split``."""
     n_days = len(bundle.timestamps) // bundle.steps_per_day
     train_days = int(bundle.meta["train_days"])
-    days = {"train": range(0, train_days), "eval": range(train_days, n_days), "all": range(0, n_days)}[split]
-    return [d for d in days if d * bundle.steps_per_day + episode_steps <= len(bundle.timestamps)]
+    lo, hi = {"train": (0, train_days), "eval": (train_days, n_days), "all": (0, n_days)}[split]
+    need = -(-int(episode_steps) // bundle.steps_per_day)        # ceil, in days
+    return [d for d in range(lo, hi) if d + need <= hi]
 
 
 class DuilioEnv(gym.Env):
