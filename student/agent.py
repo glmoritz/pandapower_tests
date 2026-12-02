@@ -1,8 +1,9 @@
 """
 YOUR LEARNING ALGORITHM: a Deep Q-Network (DQN).
 
-Fill in the four TODOs.  Everything else (parallel environments, replay
-buffer, logging) is ready.  Run it with:
+Complete the four TODOs (QNetwork, choose_actions, dqn_loss, sync_target).
+Notebook 04 tests each one.  Everything else (parallel environments, replay
+buffer, logging) is ready.  Train with:
 
     python -m students_rl.train --stage 1 --algo student --steps 300000 --name my_dqn
 
@@ -26,9 +27,9 @@ ACTIONS = np.array([-1.0, -0.5, 0.0, 0.5, 1.0], dtype=np.float32)
 class QNetwork(nn.Module):
     def __init__(self, obs_dim, n_actions, hidden=128):
         super().__init__()
-        # TODO 1: a multilayer perceptron obs_dim -> hidden -> hidden -> n_actions
-        #   (nn.Sequential with nn.Linear layers and nn.ReLU between them).
-        #   Output k is Q(s, ACTIONS[k]): the value of choosing action k in state s.
+        # TODO 1: a multilayer perceptron obs_dim -> hidden -> hidden -> n_actions,
+        #   an nn.Sequential of nn.Linear layers with nn.ReLU between them.
+        #   Output k is Q(s, ACTIONS[k]): how good it is to choose action k in state s.
         self.net = None
 
     def forward(self, x):
@@ -95,6 +96,34 @@ class Batched:
         return o2, r, term.astype(np.float32), learn_o2
 
 
+# ---------------------------------------------------------------------------
+# The three pieces of DQN (plus the network above)
+# ---------------------------------------------------------------------------
+def choose_actions(q, obs, eps):
+    """Epsilon-greedy: one action index per row of obs (numpy array of ints)."""
+    # TODO 2: for each row of obs, with probability eps a random index in
+    #   [0, len(ACTIONS)), otherwise the index of the largest Q value.
+    #   Evaluate the network inside "with torch.no_grad():".
+    raise NotImplementedError("TODO 2: choose_actions")
+
+
+def dqn_loss(q, q_target, batch, gamma):
+    """Huber loss between Q(s, a) and the Bellman target r + gamma * max_a' Q_target(s', a')."""
+    o, a, r, o2, d = batch      # tensors: obs, action index, reward, next obs, done (0/1)
+    # TODO 3:
+    #   target = r + gamma * (1 - d) * max over a' of q_target(o2)   (no gradient here!)
+    #   pred   = q(o) at the action that was taken (hint: .gather(1, a[:, None]))
+    #   return the Huber loss between pred and target (nn.functional.smooth_l1_loss)
+    raise NotImplementedError("TODO 3: dqn_loss")
+
+
+def sync_target(q, q_target):
+    """Copy the weights of q into q_target."""
+    # TODO 4: one line (look at state_dict / load_state_dict).
+    #   Question: why does DQN need a second network that changes slowly?
+    raise NotImplementedError("TODO 4: sync_target")
+
+
 def train(make_env, total_steps, out_dir, n_envs=8, gamma=0.99, lr=1e-3, batch=256,
           buffer_size=200_000, eps_start=1.0, eps_end=0.05, eps_fraction=0.3,
           target_every=2000, learn_starts=5000, seed=0):
@@ -105,7 +134,7 @@ def train(make_env, total_steps, out_dir, n_envs=8, gamma=0.99, lr=1e-3, batch=2
     obs = env.reset()
     q = QNetwork(obs.shape[1], len(ACTIONS))
     q_target = QNetwork(obs.shape[1], len(ACTIONS))
-    q_target.load_state_dict(q.state_dict())
+    sync_target(q, q_target)
     opt = torch.optim.Adam(q.parameters(), lr=lr)
     buf = ReplayBuffer(obs.shape[1], buffer_size)
 
@@ -113,10 +142,7 @@ def train(make_env, total_steps, out_dir, n_envs=8, gamma=0.99, lr=1e-3, batch=2
     while steps < total_steps:
         # --- act: epsilon-greedy ---------------------------------------------
         eps = max(eps_end, eps_start - (eps_start - eps_end) * steps / (eps_fraction * total_steps))
-        # TODO 2: epsilon-greedy.  For each row of obs: with probability eps pick a
-        #   random action index, otherwise the index with the largest Q value.
-        #   Use torch.no_grad() when you only evaluate the network.
-        a_idx = np.random.randint(0, len(ACTIONS), len(obs))
+        a_idx = choose_actions(q, obs, eps)
         obs2, r, term, learn_obs2 = env.step(ACTIONS[a_idx])
         buf.add(obs, a_idx, r, learn_obs2, term)
         obs = obs2
@@ -125,19 +151,14 @@ def train(make_env, total_steps, out_dir, n_envs=8, gamma=0.99, lr=1e-3, batch=2
 
         # --- learn: one gradient step per environment step --------------------
         if buf.n >= learn_starts:
-            o, a, rr, o2, d = buf.sample(batch)
-            # TODO 3: the Bellman target and the loss.
-            #   target = r + gamma * (1 - done) * max_a' Q_target(s', a')   (no gradient!)
-            #   pred   = Q(s, a) for the action that was actually taken (hint: .gather)
-            #   loss   = Huber loss between pred and target (nn.functional.smooth_l1_loss)
-            loss = None
+            loss = dqn_loss(q, q_target, buf.sample(batch), gamma)
             opt.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(q.parameters(), 10.0)
             opt.step()
             updates += 1
-            # TODO 4: every target_every updates, copy the weights of q into q_target.
-            #   Why do we need a second, slowly updated network at all?
+            if updates % target_every == 0:
+                sync_target(q, q_target)
 
         if len(ret) == 2000:
             log.append(dict(steps=steps, eps=eps, mean_reward_per_step=float(np.mean(ret)),

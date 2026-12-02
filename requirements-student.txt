@@ -16,5 +16,6 @@ stable-baselines3==2.9.2
 torch>=2.5          # CPU build is enough; on Linux use --index-url https://download.pytorch.org/whl/cpu
 matplotlib==3.10.1
 tqdm==4.67.1
+nest-asyncio==1.6.0
 ipykernel==6.29.5
 notebook>=7

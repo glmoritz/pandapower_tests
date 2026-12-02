@@ -19,20 +19,30 @@ import pandas as pd
 import pandapower as pp
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for p in (ROOT, os.path.join(ROOT, "local-mosaik-pandapower-2", "src")):
-    if p not in sys.path:
-        sys.path.insert(0, p)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
 
 from students_rl.bundle import load_bundle  # noqa: E402
 
 SIM_CONFIG = {
-    "Pandapower": {"python": "mosaik_components.pandapower:Simulator"},
+    "Pandapower": {"python": "students_rl.pandapower_adapter:Simulator"},
     "HouseholdProducer": {"python": "household_producer.HouseholdProducerModel:HouseholdProducerModel"},
     "Inputs": {"python": "students_rl.mosaik_models:ParquetHouseInputs"},
     "Copel": {"python": "students_rl.mosaik_models:CopelController"},
     "Writer": {"python": "students_rl.mosaik_models:ParquetWriter"},
 }
 PHASES = ("a", "b", "c")
+
+
+def _allow_nested_event_loop():
+    """mosaik uses asyncio.run(); inside Jupyter an event loop is already running."""
+    import asyncio
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    import nest_asyncio
+    nest_asyncio.apply()
 
 
 def apply_overrides(bundle_path, house_overrides=None, ext_grid_vm_pu=None):
@@ -68,6 +78,7 @@ def run_scenario(bundle_path, out_file, start_day=0, days=1, utility=None,
     Returns the results as a long-format DataFrame
     (timestamp, time_s, entity, attr, value) and writes it to ``out_file``.
     """
+    _allow_nested_event_loop()
     bundle_path = apply_overrides(bundle_path, house_overrides, ext_grid_vm_pu)
     b = load_bundle(bundle_path)
     step = b.step_s
