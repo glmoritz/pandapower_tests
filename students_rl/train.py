@@ -54,14 +54,16 @@ def make_env_fn(bundle, stage, reward, observation):
     return make
 
 
+_BASELINE = {}
+
+
 def evaluate(bundle, stage, policy, reward, observation):
-    if stage == 1:
-        daily, _ = evaluate_stage1(bundle, policy, reward_fn=reward, observation_fn=observation)
-        base, _ = evaluate_stage1(bundle, None, reward_fn=reward, observation_fn=observation)
-    else:
-        daily = evaluate_stage2(bundle, policy, reward_fn=reward, observation_fn=observation)
-        base = evaluate_stage2(bundle, None, reward_fn=reward, observation_fn=observation)
-    return daily, base
+    run = (lambda pol: evaluate_stage1(bundle, pol, reward_fn=reward, observation_fn=observation)[0]) if stage == 1 \
+        else (lambda pol: evaluate_stage2(bundle, pol, reward_fn=reward, observation_fn=observation))
+    key = (bundle, stage)
+    if key not in _BASELINE:            # the duilio policy does not change during training
+        _BASELINE[key] = run(None)
+    return run(policy), _BASELINE[key]
 
 
 def train_sb3(args, out, reward, observation):
@@ -73,8 +75,9 @@ def train_sb3(args, out, reward, observation):
         venv = make_vec_env(make_env_fn(args.bundle, 1, reward, observation), n_envs=args.envs,
                             vec_env_cls=SubprocVecEnv if args.envs > 1 else None)
     else:
-        from students_rl.shared_env import StreetVecEnv
-        venv = StreetVecEnv(args.bundle, reward_fn=reward, observation_fn=observation, seed=args.seed)
+        from students_rl.shared_env import make_street_vec_env
+        venv = make_street_vec_env(args.bundle, n_streets=args.envs, reward_fn=reward,
+                                   observation_fn=observation, seed=args.seed)
     venv = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=args.gamma)
     model = PPO("MlpPolicy", venv, n_steps=96 * 2, batch_size=512, gamma=args.gamma,
                 learning_rate=args.lr, seed=args.seed, verbose=0)
@@ -122,7 +125,7 @@ def main():
     ap.add_argument("--stage", type=int, choices=[1, 2], default=1)
     ap.add_argument("--algo", choices=["ppo", "student"], default="ppo")
     ap.add_argument("--steps", type=int, default=1_000_000)
-    ap.add_argument("--envs", type=int, default=8, help="parallel environments (stage 1)")
+    ap.add_argument("--envs", type=int, default=8, help="parallel environments: houses (stage 1) or streets (stage 2), one process each")
     ap.add_argument("--evals", type=int, default=10, help="evaluations during training")
     ap.add_argument("--gamma", type=float, default=0.995)
     ap.add_argument("--lr", type=float, default=3e-4)

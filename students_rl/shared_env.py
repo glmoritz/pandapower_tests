@@ -135,3 +135,96 @@ class StreetVecEnv(VecEnv):
         if indices is None:
             return range(self.num_envs)
         return [indices] if isinstance(indices, int) else indices
+
+
+def _street_worker(remote, parent_remote, bundle_path, kwargs):
+    parent_remote.close()
+    env = StreetVecEnv(bundle_path, **kwargs)
+    try:
+        while True:
+            cmd, data = remote.recv()
+            if cmd == "step":
+                env.step_async(data)
+                remote.send(env.step_wait())
+            elif cmd == "reset":
+                remote.send(env.reset())
+            elif cmd == "seed":
+                remote.send(env.seed(data))
+            elif cmd == "close":
+                break
+    finally:
+        remote.close()
+
+
+class ParallelStreetVecEnv(VecEnv):
+    """Several independent streets, one process each, seen by stable-baselines3
+    as one VecEnv with (streets x houses) sub-environments.  All houses of all
+    streets share the same policy."""
+
+    def __init__(self, bundle_path, n_streets, seed=0, **kwargs):
+        import multiprocessing as mp
+        ctx = mp.get_context("forkserver" if "forkserver" in mp.get_all_start_methods() else "spawn")
+        self.remotes, self.processes = [], []
+        for i in range(n_streets):
+            remote, work_remote = ctx.Pipe()
+            p = ctx.Process(target=_street_worker, daemon=True,
+                            args=(work_remote, remote, bundle_path, dict(kwargs, seed=seed + 1000 * i)))
+            p.start()
+            work_remote.close()
+            self.remotes.append(remote)
+            self.processes.append(p)
+        probe = MultiHouseEnv(bundle_path, **kwargs)
+        self.n_houses = probe.n
+        obs_space = gym.spaces.Box(-np.inf, np.inf, shape=(probe.obs_dim,), dtype=np.float32)
+        act_space = gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
+        super().__init__(n_streets * self.n_houses, obs_space, act_space)
+
+    def reset(self):
+        for r in self.remotes:
+            r.send(("reset", None))
+        return np.concatenate([r.recv() for r in self.remotes])
+
+    def step_async(self, actions):
+        actions = np.asarray(actions).reshape(len(self.remotes), self.n_houses)
+        for r, a in zip(self.remotes, actions):
+            r.send(("step", a))
+
+    def step_wait(self):
+        results = [r.recv() for r in self.remotes]
+        obs, rewards, dones, infos = zip(*results)
+        return (np.concatenate(obs), np.concatenate(rewards), np.concatenate(dones),
+                [i for street in infos for i in street])
+
+    def close(self):
+        for r in self.remotes:
+            r.send(("close", None))
+        for p in self.processes:
+            p.join()
+
+    def seed(self, seed=None):
+        for i, r in enumerate(self.remotes):
+            r.send(("seed", None if seed is None else seed + 1000 * i))
+        return [x for r in self.remotes for x in r.recv()]
+
+    def get_attr(self, attr_name, indices=None):
+        n = self.num_envs if indices is None else len([indices] if isinstance(indices, int) else indices)
+        if attr_name == "render_mode":
+            return [None] * n
+        raise NotImplementedError("ParallelStreetVecEnv has no per-house attributes")
+
+    def set_attr(self, attr_name, value, indices=None):
+        raise NotImplementedError
+
+    def env_method(self, method_name, *args, indices=None, **kwargs):
+        raise NotImplementedError
+
+    def env_is_wrapped(self, wrapper_class, indices=None):
+        n = self.num_envs if indices is None else len([indices] if isinstance(indices, int) else indices)
+        return [False] * n
+
+
+def make_street_vec_env(bundle_path, n_streets=1, **kwargs):
+    """Stage 2 for stable-baselines3: one street in-process, or several in parallel."""
+    if n_streets <= 1:
+        return StreetVecEnv(bundle_path, **kwargs)
+    return ParallelStreetVecEnv(bundle_path, n_streets, **kwargs)
