@@ -8,9 +8,9 @@ import os
 from numbers import Number
 
 try:
-    from .household_core import household_step
+    from .household_core import household_step, make_entity
 except ImportError:  # loaded as a top-level module
-    from household_core import household_step
+    from household_core import household_step, make_entity
 
 import mosaik_api_v3 as mosaik_api
 from typing_extensions import override
@@ -197,30 +197,17 @@ class HouseholdProducerModel(mosaik_api.Simulator):
             eid = f'{self.eid_prefix}_{params.get("Index")[i]}'
             if eid in self.entities:
                 raise ValueError(f'Entity ID "{eid}" already exists.')  
-            self.entities[eid] = {
-                'SOC[MWh]': (params['InitialSOC_percent'][i]/100.0)*params['StorageCapacity_MWh'][i],         
-                'SolarPeakPower_MW': params['SolarPeakPower_MW'][i],
-                'StorageCapacity_MWh': params['StorageCapacity_MWh'][i],                
-                'MaxChargePower_MW': params['MaxChargePower_MW'][i],
-                'MaxDischargePower_MW': params['MaxDischargePower_MW'][i],
-                'BreakerLimit_MW': params.get('BreakerLimit_MW', [float('inf')])[i],
-                'InverterType': params.get('InverterType', ['3ph'])[i],
-                'InstallationType': params.get('InstallationType', ['3ph'])[i],
-                # sha256, not hash(): Python salts str hashes per process, so hash()
-                # gave a different load-imbalance sequence on every run.
-                'rng': np.random.default_rng(int.from_bytes(hashlib.sha256(
-                    f'{self.eid_prefix}_{params.get("Index")[i]}'.encode()).digest()[:4], 'little')),
-                # Per-hour load imbalance state (initialised to equal weights; refreshed every 3600 s)
-                'load_imbalance_weights': None,  # will be set at first step
-                'last_imbalance_update_time': -3600,  # force resample at t=0
-                'last_pv_generation_power_mw': 0.0,
-                'last_load_power_mw': 0.0,
-                'last_charge_power_mw': 0.0,
-                'last_curtailment_power_mw': 0.0,
-                'charge_efficiency': 0.95, #tesla powerwall 3
-                'discharge_efficiency': 0.90, #tesla powerwall 3
-                'time': 0
-            }
+            self.entities[eid] = make_entity(
+                eid,
+                SolarPeakPower_MW=params['SolarPeakPower_MW'][i],
+                StorageCapacity_MWh=params['StorageCapacity_MWh'][i],
+                InitialSOC_percent=params['InitialSOC_percent'][i],
+                MaxChargePower_MW=params['MaxChargePower_MW'][i],
+                MaxDischargePower_MW=params['MaxDischargePower_MW'][i],
+                BreakerLimit_MW=params.get('BreakerLimit_MW', [float('inf')])[i],
+                InverterType=params.get('InverterType', ['3ph'])[i],
+                InstallationType=params.get('InstallationType', ['3ph'])[i],
+            )
             entities.append({'eid': eid, 'type': model})
              
         return entities
