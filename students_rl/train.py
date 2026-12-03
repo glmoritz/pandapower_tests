@@ -79,11 +79,22 @@ def train_sb3(args, out, reward, observation):
         venv = make_street_vec_env(args.bundle, n_streets=args.envs, reward_fn=reward,
                                    observation_fn=observation, seed=args.seed, episode_days=args.episode_days)
     venv = VecNormalize(venv, norm_obs=True, norm_reward=True, gamma=args.gamma)
-    model = PPO("MlpPolicy", venv, n_steps=96 * 2, batch_size=512, gamma=args.gamma,
-                learning_rate=args.lr, seed=args.seed, verbose=0)
+    per_house = args.stage == 2 and args.policy_per_house
+    if per_house:
+        from students_rl.per_house import HouseIndexWrapper, PerHousePolicy, add_house_index
+        n_houses = venv.venv.n_houses
+        model = PPO(PerHousePolicy, HouseIndexWrapper(venv, n_houses), n_steps=96 * 2, batch_size=512,
+                    gamma=args.gamma, learning_rate=args.lr, seed=args.seed, verbose=0,
+                    policy_kwargs=dict(n_houses=n_houses))
+    else:
+        model = PPO("MlpPolicy", venv, n_steps=96 * 2, batch_size=512, gamma=args.gamma,
+                    learning_rate=args.lr, seed=args.seed, verbose=0)
 
     def policy(obs):
-        return model.predict(venv.normalize_obs(np.asarray(obs, dtype=np.float32)), deterministic=True)[0]
+        o = venv.normalize_obs(np.asarray(obs, dtype=np.float32))
+        if per_house:
+            o = add_house_index(o, n_houses)
+        return model.predict(o, deterministic=True)[0]
 
     progress = []
     best = None   # (score, policy weights, observation statistics, steps)
@@ -131,6 +142,8 @@ def main():
     ap.add_argument("--evals", type=int, default=10, help="evaluations during training")
     ap.add_argument("--episode-days", type=int, default=1,
                     help="days per training episode (the battery carries over between days)")
+    ap.add_argument("--policy-per-house", action="store_true",
+                    help="stage 2: every house trains its own network instead of sharing one")
     ap.add_argument("--gamma", type=float, default=0.995)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--seed", type=int, default=0)

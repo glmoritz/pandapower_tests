@@ -93,6 +93,7 @@ class StreetVecEnv(VecEnv):
         obs_space = gym.spaces.Box(-np.inf, np.inf, shape=(self.env.obs_dim,), dtype=np.float32)
         act_space = gym.spaces.Box(-1.0, 1.0, shape=(1,), dtype=np.float32)
         super().__init__(self.env.n, obs_space, act_space)
+        self.n_houses = self.env.n
         self._actions = None
 
     def reset(self):

@@ -147,8 +147,12 @@ def load_ppo_policy(run_dir, bundle_path, stage=1, reward_fn=None, observation_f
     norm = VecNormalize.load(os.path.join(run_dir, "vecnormalize.pkl"), dummy)
     norm.training = False
     model = PPO.load(os.path.join(run_dir, "model.zip"), device="cpu")
+    from students_rl.per_house import PerHousePolicy, add_house_index
+    per_house = isinstance(model.policy, PerHousePolicy)
 
     def policy(obs):
-        a = model.predict(norm.normalize_obs(np.asarray(obs, dtype=np.float32)), deterministic=True)[0]
-        return a
+        o = norm.normalize_obs(np.asarray(obs, dtype=np.float32))
+        if per_house:
+            o = add_house_index(o, model.policy.n_houses)
+        return model.predict(o, deterministic=True)[0]
     return policy
